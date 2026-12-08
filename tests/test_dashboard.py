@@ -692,6 +692,61 @@ class TestPeriodoPadrao(unittest.TestCase):
         self.assertEqual((fim - inicio).days + 1, filtros.JANELA_PADRAO_DIAS)
 
 
+class TestApresentacaoDoAmbiente(unittest.TestCase):
+    """Pre-selecao de demonstracao via PAINEL_*: recusa, nunca corrige."""
+
+    def setUp(self):
+        self.linhas = carregar([
+            linha_csv(f"2026-06-{dia:02d}", "Meta Ads",
+                      anuncio=f"Anuncio-AAAA{dia:04d}")
+            for dia in range(1, 29)
+        ]).linhas
+
+    def test_sem_variaveis_nao_muda_nada(self):
+        self.assertEqual(
+            filtros.apresentacao_do_ambiente(self.linhas, {}),
+            filtros.Apresentacao(),
+        )
+
+    def test_periodo_e_conta_validos(self):
+        preset = filtros.apresentacao_do_ambiente(self.linhas, {
+            "PAINEL_INICIO": "2026-06-03",
+            "PAINEL_FIM": "2026-06-20",
+            "PAINEL_CONTA": CONTA_A,
+        })
+        self.assertEqual(preset.periodo, (date(2026, 6, 3), date(2026, 6, 20)))
+        self.assertEqual(preset.contas, (CONTA_A,))
+        self.assertEqual(preset.avisos, ())
+
+    def test_meio_par_de_datas_e_recusado(self):
+        preset = filtros.apresentacao_do_ambiente(
+            self.linhas, {"PAINEL_INICIO": "2026-06-03"}
+        )
+        self.assertIsNone(preset.periodo)
+        self.assertEqual(len(preset.avisos), 1)
+
+    def test_fim_antes_do_inicio_e_recusado(self):
+        preset = filtros.apresentacao_do_ambiente(self.linhas, {
+            "PAINEL_INICIO": "2026-06-20", "PAINEL_FIM": "2026-06-03",
+        })
+        self.assertIsNone(preset.periodo)
+        self.assertEqual(len(preset.avisos), 1)
+
+    def test_periodo_fora_do_dataset_e_recusado(self):
+        preset = filtros.apresentacao_do_ambiente(self.linhas, {
+            "PAINEL_INICIO": "2026-05-01", "PAINEL_FIM": "2026-06-10",
+        })
+        self.assertIsNone(preset.periodo)
+        self.assertEqual(len(preset.avisos), 1)
+
+    def test_conta_inexistente_e_recusada(self):
+        preset = filtros.apresentacao_do_ambiente(
+            self.linhas, {"PAINEL_CONTA": "Cliente-00000000"}
+        )
+        self.assertEqual(preset.contas, ())
+        self.assertEqual(len(preset.avisos), 1)
+
+
 class TestDatasetVazio(unittest.TestCase):
     """Dataset sem linhas nao pode quebrar nenhum calculo."""
 

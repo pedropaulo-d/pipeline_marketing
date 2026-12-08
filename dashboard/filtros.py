@@ -112,6 +112,84 @@ def selecao_inicial(linhas: list[LinhaDataset]) -> Selecao:
     return Selecao(inicio, fim)
 
 
+@dataclass(frozen=True)
+class Apresentacao:
+    """Pre-selecao opcional dos filtros, lida do ambiente.
+
+    Existe para a demonstracao: abrir o painel ja no recorte que sera
+    mostrado, sem clicar diante da banca. O padrao do codigo nao muda —
+    sem as variaveis, o painel abre nos ultimos sete dias, sem conta.
+
+    Attributes:
+        periodo: ``(inicio, fim)`` a instalar, ou ``None`` para o padrao.
+        contas: Contas a pre-selecionar. Vazio significa nenhuma.
+        avisos: Valores recusados, com o motivo. Nunca corrigidos em silencio.
+    """
+
+    periodo: tuple[date, date] | None = None
+    contas: tuple[str, ...] = ()
+    avisos: tuple[str, ...] = ()
+
+
+VARIAVEL_INICIO: str = "PAINEL_INICIO"
+VARIAVEL_FIM: str = "PAINEL_FIM"
+VARIAVEL_CONTA: str = "PAINEL_CONTA"
+
+
+def apresentacao_do_ambiente(
+    linhas: list[LinhaDataset], ambiente: dict[str, str]
+) -> Apresentacao:
+    """Le a pre-selecao de `PAINEL_INICIO`, `PAINEL_FIM` e `PAINEL_CONTA`.
+
+    O periodo exige as duas datas (`YYYY-MM-DD`), dentro do intervalo do
+    dataset e com fim nao anterior ao inicio. A conta precisa existir no
+    dataset. Valor invalido e recusado inteiro e vira aviso: o painel abre no
+    padrao em vez de abrir num recorte diferente do pedido.
+
+    Args:
+        linhas: Linhas do dataset.
+        ambiente: Mapeamento de variaveis, normalmente ``os.environ``.
+
+    Returns:
+        A pre-selecao resolvida.
+    """
+    avisos: list[str] = []
+    periodo: tuple[date, date] | None = None
+    contas: tuple[str, ...] = ()
+
+    bruto_inicio = (ambiente.get(VARIAVEL_INICIO) or "").strip()
+    bruto_fim = (ambiente.get(VARIAVEL_FIM) or "").strip()
+    if bruto_inicio or bruto_fim:
+        primeira, ultima = intervalo_disponivel(linhas)
+        try:
+            inicio = date.fromisoformat(bruto_inicio)
+            fim = date.fromisoformat(bruto_fim)
+        except ValueError:
+            avisos.append(
+                f"{VARIAVEL_INICIO}/{VARIAVEL_FIM} exigem as duas datas "
+                "em YYYY-MM-DD; periodo padrao mantido."
+            )
+        else:
+            if fim < inicio:
+                avisos.append("Fim anterior ao inicio; periodo padrao mantido.")
+            elif primeira is None or inicio < primeira or fim > ultima:
+                avisos.append(
+                    "Periodo fora do intervalo do dataset; periodo padrao "
+                    "mantido."
+                )
+            else:
+                periodo = (inicio, fim)
+
+    conta = (ambiente.get(VARIAVEL_CONTA) or "").strip()
+    if conta:
+        if any(linha["conta_id"] == conta for linha in linhas):
+            contas = (conta,)
+        else:
+            avisos.append(f"{VARIAVEL_CONTA} nao existe no dataset; ignorada.")
+
+    return Apresentacao(periodo, contas, tuple(avisos))
+
+
 def _no_periodo(
     linhas: list[LinhaDataset], selecao: Selecao
 ) -> list[LinhaDataset]:

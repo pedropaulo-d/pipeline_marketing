@@ -21,6 +21,7 @@ Execucao
     docker compose up -d dashboard   # http://localhost:8501
 """
 
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -194,6 +195,19 @@ def barra_lateral(dataset) -> tuple[str, filtros.Selecao]:
         if inicio_dataset is None:
             st.info("Dataset sem linhas.")
             return pagina, filtros.selecao_inicial(linhas)
+
+        # Pre-selecao de demonstracao (variaveis PAINEL_*), aplicada uma vez
+        # por sessao. A marca fica fora de CHAVES_FILTRO de proposito:
+        # "Limpar filtros" volta ao padrao do codigo, nao ao recorte da demo.
+        if "_apresentacao_aplicada" not in st.session_state:
+            st.session_state["_apresentacao_aplicada"] = True
+            preset = filtros.apresentacao_do_ambiente(linhas, os.environ)
+            if preset.periodo is not None:
+                st.session_state["filtro_periodo"] = preset.periodo
+            if preset.contas:
+                st.session_state["filtro_contas"] = list(preset.contas)
+            for aviso in preset.avisos:
+                st.warning(aviso)
 
         # O default e instalado no `session_state` ANTES do widget existir.
         # Passar `value=` junto de `key=` faz o Streamlit avisar que o default
