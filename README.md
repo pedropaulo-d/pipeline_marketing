@@ -409,6 +409,43 @@ Este projeto passou por uma auditoria de seguranca (DevSecOps) cobrindo:
 
 ---
 
+## Fluxo de Versionamento
+
+O repositorio publicado tem uma unica branch, `main`. Foi uma escolha
+deliberada, baseada no contexto do projeto, e nao ausencia de processo.
+
+**Por que trunk-based, e nao branch por feature com pull request:**
+
+- **Autor unico.** Branch por feature e pull request resolvem dois problemas de
+  equipe: integrar trabalho concorrente de varias pessoas e criar um ponto de
+  revisao por outra pessoa antes do merge. Num TCC individual nao ha trabalho
+  concorrente para isolar nem revisor para acionar; o PR seria o autor
+  aprovando o proprio codigo, ritual sem o controle que justifica o custo.
+- **O portao de qualidade e a validacao automatizada, nao o merge.** Toda
+  mudanca em transformacao passa, antes do commit, pela bateria do dbt (testes
+  de dados e unitarios), pelos testes Python e pela verificacao de paridade
+  (`scripts/verificar_paridade.py`), que compara os agregados do DW com um
+  golden snapshot e falha se qualquer numero mudar. Uma branch nao acrescenta
+  nada a essa garantia: o que impede regressao e o teste, nao o lugar onde o
+  commit mora.
+- **Commits pequenos e atomicos**, no padrao `tipo(escopo): descricao`. Cada
+  um deixa a `main` num estado funcional, entao o historico continua
+  navegavel, revertivel e bisectavel sem merges intermediarios.
+
+**A excecao confirma o criterio.** A mudanca de maior risco do projeto, a
+migracao do ETL legado para ELT com dbt, SCD Tipo 2 e o benchmark (ago/2026),
+foi desenvolvida numa branch propria (`feat/elt-scd2-benchmark`). Ela existiu
+para isolar uma reestruturacao longa da versao que funcionava ate a validacao
+terminar. Como a `main` nao recebeu commits nesse intervalo, a integracao foi
+um *fast-forward*: o historico ficou linear, sem commit de merge, e a branch
+nao precisou ser publicada. Por isso o GitHub mostra so a `main`.
+
+**Em equipe, o fluxo seria outro:** branch por feature, pull request com
+revisao obrigatoria e os mesmos testes rodando em CI como condicao de merge.
+A escolha aqui reflete o tamanho do time, nao uma recomendacao geral.
+
+---
+
 ## Licenca
 
 Este projeto e distribuido sob a licenca MIT. Consulte o arquivo `LICENSE` para mais detalhes.
